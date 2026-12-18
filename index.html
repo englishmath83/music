@@ -1,0 +1,843 @@
+.game-btn {
+            background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+            border: 3px solid #ffffff;
+            box-shadow: 0 4px 0 #1e3a8a, 0 6px 10px rgba(0,0,0,0.3);
+            transition: transform 0.05s, box-shadow 0.05s;
+        }
+        .game-btn:active, .game-btn.active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1e3a8a, 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .btn-drift {
+            background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
+            box-shadow: 0 4px 0 #713f12, 0 6px 10px rgba(0,0,0,0.3);
+        }
+        .btn-drift:active, .btn-drift.active {
+            box-shadow: 0 1px 0 #713f12;
+        }
+        .btn-boost {<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>카트라이더 미니 레이싱</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 로드 (엔진/부스터/아이템 효과음용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 한글 폰트 (Jua) 및 기본 폰트 로드 -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background-color: #4ade80; /* 잔디 배경 */
+        }
+            background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+            box-shadow: 0 4px 0 #7f1d1d, 0 6px 10px rgba(0,0,0,0.3);
+        }
+        .btn-boost:active, .btn-boost.active {
+            box-shadow: 0 1px 0 #7f1d1d;
+        }
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(4px);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col items-center justify-center p-0 m-0">
+
+    <!-- 게임 컨테이너 -->
+    <div id="game-container" class="relative w-full h-full max-w-5xl max-h-screen overflow-hidden shadow-2xl md:rounded-2xl md:border-4 md:border-white/50">
+        
+        <!-- 메인 게임 캔버스 -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 상단 HUD (순위, 랩, 타이머) -->
+        <div class="absolute top-3 left-3 right-3 flex justify-between items-start pointer-events-none z-10">
+            <!-- 왼쪽: 순위 및 랩 -->
+            <div class="flex gap-2 sm:gap-4">
+                <div class="hud-panel rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 text-white flex items-baseline gap-1">
+                    <span id="hud-rank" class="text-2xl sm:text-4xl text-yellow-400">1</span>
+                    <span class="text-sm sm:text-lg text-gray-300">/ 4위</span>
+                </div>
+                <div class="hud-panel rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 text-white flex flex-col justify-center">
+                    <span class="text-xs text-gray-300 leading-none">LAP</span>
+                    <span id="hud-lap" class="text-lg sm:text-2xl text-white leading-tight">1 / 3</span>
+                </div>
+            </div>
+
+            <!-- 중앙: 타이머 -->
+            <div class="hud-panel rounded-xl px-4 py-1.5 sm:px-6 sm:py-2 text-white text-center">
+                <div id="hud-time" class="text-xl sm:text-3xl font-mono tracking-wider text-cyan-300">00:00.00</div>
+            </div>
+
+            <!-- 오른쪽: 속도 및 미니맵(간단) -->
+            <div class="hud-panel rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 text-white text-right">
+                <span id="hud-speed" class="text-xl sm:text-3xl text-green-400">0</span>
+                <span class="text-xs sm:text-sm text-gray-300">km/h</span>
+            </div>
+        </div>
+
+        <!-- 하단 중앙: 부스터 게이지 -->
+        <div class="absolute bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 w-56 sm:w-80 pointer-events-none z-10 flex flex-col items-center gap-1">
+            <div class="w-full flex justify-between text-white text-xs sm:text-sm drop-shadow-md px-1">
+                <span>NITRO GAUGE</span>
+                <span id="hud-boost-count" class="text-yellow-300">부스터: 0개</span>
+            </div>
+            <div class="w-full h-4 sm:h-5 bg-slate-900/80 rounded-full border-2 border-white/60 overflow-hidden p-0.5">
+                <div id="hud-gauge" class="h-full w-0 bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 rounded-full transition-all duration-75"></div>
+            </div>
+        </div>
+
+        <!-- 카운트다운 / 상태 메시지 오버레이 -->
+        <div id="center-message" class="absolute inset-0 flex items-center justify-center pointer-events-none z-20 hidden">
+            <div id="center-text" class="text-6xl sm:text-8xl font-black text-yellow-300 drop-shadow-[0_6px_0_rgba(0,0,0,0.8)] animate-bounce">
+                3
+            </div>
+        </div>
+
+        <!-- 시작 화면 오버레이 -->
+        <div id="start-screen" class="absolute inset-0 bg-slate-900/75 backdrop-blur-sm flex flex-col items-center justify-center z-30 p-4 text-center">
+            <div class="bg-white/10 border-4 border-white rounded-3xl p-6 sm:p-10 max-w-lg w-full shadow-2xl">
+                <h1 class="text-4xl sm:text-6xl font-black text-white drop-shadow-[0_4px_0_#1e3a8a] mb-2">
+                    <span class="text-yellow-400">카트</span>라이더
+                </h1>
+                <p class="text-blue-200 text-lg sm:text-xl mb-6">드리프트로 게이지를 모아 부스터를 터뜨리세요!</p>
+                
+                <div class="bg-slate-800/80 rounded-2xl p-4 mb-6 text-left text-sm sm:text-base text-gray-200 space-y-2 border border-white/20">
+                    <div class="flex justify-between"><span><kbd class="bg-slate-600 px-2 py-0.5 rounded text-white">↑ ↓ ← →</kbd></span><span>주행 및 방향 전환</span></div>
+                    <div class="flex justify-between"><span><kbd class="bg-yellow-600 px-2 py-0.5 rounded text-white">Shift</kbd></span><span>드리프트 (게이지 충전)</span></div>
+                    <div class="flex justify-between"><span><kbd class="bg-red-600 px-2 py-0.5 rounded text-white">Space / Ctrl</kbd></span><span>부스터 사용</span></div>
+                </div>
+
+                <button id="btn-start" class="game-btn w-full py-3 sm:py-4 rounded-2xl text-2xl sm:text-3xl text-white font-bold cursor-pointer">
+                    레이스 시작! 🏁
+                </button>
+            </div>
+        </div>
+
+        <!-- 게임 종료(결과) 화면 오버레이 -->
+        <div id="result-screen" class="absolute inset-0 bg-slate-900/80 backdrop-blur-sm hidden flex-col items-center justify-center z-30 p-4 text-center">
+            <div class="bg-white/10 border-4 border-yellow-400 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl">
+                <h2 class="text-4xl sm:text-5xl font-black text-yellow-300 mb-2">🏁 완주! 🏁</h2>
+                <div id="result-rank" class="text-3xl sm:text-4xl text-white mb-2">최종 순위: 1위</div>
+                <div id="result-time" class="text-xl sm:text-2xl text-cyan-300 font-mono mb-6">기록: 00:00.00</div>
+                
+                <button id="btn-restart" class="game-btn w-full py-3 rounded-2xl text-2xl text-white font-bold cursor-pointer">
+                    다시 도전하기 🔄
+                </button>
+            </div>
+        </div>
+
+        <!-- 모바일 / 터치 컨트롤러 (작은 화면 및 터치 지원) -->
+        <div class="absolute bottom-3 left-3 right-3 flex justify-between items-end z-20 sm:opacity-80 hover:opacity-100 transition-opacity">
+            <!-- 좌/우 조향 버튼 -->
+            <div class="flex gap-2">
+                <button id="touch-left" class="game-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full text-white text-2xl flex items-center justify-center">◀</button>
+                <button id="touch-right" class="game-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full text-white text-2xl flex items-center justify-center">▶</button>
+            </div>
+            <!-- 가속 / 드리프트 / 부스터 버튼 -->
+            <div class="flex gap-2 items-end">
+                <button id="touch-drift" class="game-btn btn-drift w-14 h-14 sm:w-16 sm:h-16 rounded-full text-white text-sm font-bold flex items-center justify-center">드리프트</button>
+                <button id="touch-boost" class="game-btn btn-boost w-14 h-14 sm:w-16 sm:h-16 rounded-full text-white text-sm font-bold flex items-center justify-center">부스터</button>
+                <button id="touch-up" class="game-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full text-white text-lg font-bold flex items-center justify-center">가속</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * 카트라이더 미니 레이싱 게임
+         * 단일 HTML5 Canvas + JS 기반 탑다운 아케이드 레이싱
+         */
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI 요소 참조
+        const hudRank = document.getElementById('hud-rank');
+        const hudLap = document.getElementById('hud-lap');
+        const hudTime = document.getElementById('hud-time');
+        const hudSpeed = document.getElementById('hud-speed');
+        const hudGauge = document.getElementById('hud-gauge');
+        const hudBoostCount = document.getElementById('hud-boost-count');
+        const centerMessage = document.getElementById('center-message');
+        const centerText = document.getElementById('center-text');
+        const startScreen = document.getElementById('start-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const resultRank = document.getElementById('result-rank');
+        const resultTime = document.getElementById('result-time');
+
+        // 게임 설정 상수
+        const WORLD_WIDTH = 2200;
+        const WORLD_HEIGHT = 1500;
+        const TOTAL_LAPS = 3;
+        const TRACK_WIDTH = 220;
+
+        // 오디오 시스템 (Tone.js)
+        let audioReady = false;
+        let boostSynth, countdownSynth;
+
+        function initAudio() {
+            if (audioReady) return;
+            try {
+                Tone.start();
+                boostSynth = new Tone.Synth({
+                    oscillator: { type: 'sawtooth' },
+                    envelope: { attack: 0.05, decay: 0.2, sustain: 0.3, release: 0.5 }
+                }).toDestination();
+                countdownSynth = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.2 }
+                }).toDestination();
+                audioReady = true;
+            } catch (e) {
+                console.warn('오디오 초기화 실패:', e);
+            }
+        }
+
+        function playSound(type) {
+            if (!audioReady) return;
+            try {
+                if (type === 'boost') {
+                    boostSynth.triggerAttackRelease('C4', '0.4');
+                    boostSynth.frequency.rampTo('C6', 0.4);
+                } else if (type === 'count') {
+                    countdownSynth.triggerAttackRelease('A4', '0.15');
+                } else if (type === 'go') {
+                    countdownSynth.triggerAttackRelease('A5', '0.4');
+                } else if (type === 'lap') {
+                    countdownSynth.triggerAttackRelease('E5', '0.15');
+                    setTimeout(() => countdownSynth.triggerAttackRelease('G5', '0.2'), 150);
+                }
+            } catch (e) {}
+        }
+
+        // 트랙 웨이포인트 (시계 방향 폐곡선)
+        const trackPoints = [
+            { x: 600, y: 1200 },  // 출발선 직후
+            { x: 1400, y: 1200 },
+            { x: 1850, y: 1050 },
+            { x: 1900, y: 650 },
+            { x: 1700, y: 300 },
+            { x: 1250, y: 250 },
+            { x: 1050, y: 550 },  // 중앙 헤어핀
+            { x: 800, y: 280 },
+            { x: 400, y: 300 },
+            { x: 250, y: 700 },
+            { x: 350, y: 1080 }
+        ];
+
+        // 트랙 패드 (부스터 발판) 위치
+        const boostPads = [
+            { x: 1050, y: 1200, angle: 0 },
+            { x: 1880, y: 800, angle: -Math.PI / 2 },
+            { x: 1450, y: 270, angle: Math.PI },
+            { x: 300, y: 520, angle: Math.PI / 2 }
+        ];
+
+        // 입력 상태 관리
+        const keys = {
+            up: false,
+            down: false,
+            left: false,
+            right: false,
+            drift: false,
+            boost: false
+        };
+
+        // 게임 상태 변수
+        let gameState = 'menu'; // menu, countdown, racing, finished
+        let raceTime = 0;
+        let lastTimestamp = 0;
+        let karts = [];
+        let particles = [];
+        let skidMarks = [];
+        let camera = { x: 0, y: 0 };
+
+        // 카트 클래스
+        class Kart {
+            constructor(id, name, color, accentColor, isPlayer, startIndex) {
+                this.id = id;
+                this.name = name;
+                this.color = color;
+                this.accentColor = accentColor;
+                this.isPlayer = isPlayer;
+
+                // 출발 위치 배치
+                const row = Math.floor(startIndex / 2);
+                const col = startIndex % 2;
+                this.x = 650 - row * 65;
+                this.y = 1170 + col * 60;
+                this.angle = 0; // 오른쪽 방향
+
+                this.speed = 0;
+                this.maxSpeed = isPlayer ? 5.6 : (4.8 + Math.random() * 0.65);
+                this.vx = 0;
+                this.vy = 0;
+
+                // 드리프트 및 부스터
+                this.drifting = false;
+                this.driftDir = 0;
+                this.nitroGauge = 0; // 0 ~ 100
+                this.boostCount = 0; // 최대 2개
+                this.boostTimer = 0; // 남은 부스터 시간(초)
+
+                // 레이스 진행 상태
+                this.waypointIndex = 1;
+                this.lap = 1;
+                this.progress = 0; // 순위 계산용 총 진행도
+                this.finished = false;
+                this.finishTime = 0;
+            }
+
+            update(dt) {
+                if (gameState !== 'racing') return;
+
+                let accelInput = 0;
+                let steerInput = 0;
+                let driftInput = false;
+                let boostInput = false;
+
+                if (this.isPlayer && !this.finished) {
+                    accelInput = keys.up ? 1 : (keys.down ? -0.6 : 0);
+                    steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+                    driftInput = keys.drift;
+                    boostInput = keys.boost;
+                } else {
+                    // AI 주행 로직
+                    const target = trackPoints[this.waypointIndex];
+                    const dx = target.x - this.x;
+                    const dy = target.y - this.y;
+                    const targetAngle = Math.atan2(dy, dx);
+                    let angleDiff = targetAngle - this.angle;
+                    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+                    steerInput = Math.max(-1, Math.min(1, angleDiff * 2.5));
+                    accelInput = Math.abs(angleDiff) > 0.8 ? 0.65 : 1;
+
+                    // AI는 코너에서 가끔 드리프트
+                    if (Math.abs(angleDiff) > 0.6 && this.speed > 3.5) {
+                        driftInput = true;
+                    }
+                    // AI는 부스터가 있으면 직선에서 사용
+                    if (this.boostCount > 0 && Math.abs(angleDiff) < 0.25) {
+                        boostInput = true;
+                    }
+                }
+
+                // 트랙 위/밖(잔디) 여부 체크
+                const distToTrack = getDistanceToTrack(this.x, this.y);
+                const onGrass = distToTrack > TRACK_WIDTH / 2 + 10;
+
+                // 부스터 사용 처리
+                if (boostInput && this.boostCount > 0 && this.boostTimer <= 0) {
+                    this.boostCount--;
+                    this.boostTimer = 1.6;
+                    if (this.isPlayer) playSound('boost');
+                }
+
+                // 현재 최고 속도 계산
+                let currentMaxSpeed = this.maxSpeed;
+                if (onGrass && this.boostTimer <= 0) currentMaxSpeed *= 0.55;
+                if (this.boostTimer > 0) {
+                    currentMaxSpeed *= 1.5;
+                    this.boostTimer -= dt;
+                    // 부스터 불꽃 파티클 생성
+                    particles.push({
+                        x: this.x - Math.cos(this.angle) * 20,
+                        y: this.y - Math.sin(this.angle) * 20,
+                        vx: -Math.cos(this.angle) * 2 + (Math.random() - 0.5) * 2,
+                        vy: -Math.sin(this.angle) * 2 + (Math.random() - 0.5) * 2,
+                        life: 0.3,
+                        color: Math.random() > 0.5 ? '#ef4444' : '#facc15',
+                        size: 6 + Math.random() * 6
+                    });
+                }
+
+                // 가속 및 감속
+                const accelRate = this.boostTimer > 0 ? 12 : (accelInput > 0 ? 5.2 : 4.5);
+                if (accelInput !== 0 || this.boostTimer > 0) {
+                    const targetSpeed = this.boostTimer > 0 ? currentMaxSpeed : accelInput * currentMaxSpeed;
+                    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * accelRate * 0.6);
+                } else {
+                    this.speed *= Math.pow(0.2, dt);
+                }
+
+                // 드리프트 처리
+                if (driftInput && Math.abs(this.speed) > 2.2 && steerInput !== 0) {
+                    if (!this.drifting) {
+                        this.drifting = true;
+                        this.driftDir = steerInput;
+                    }
+                    // 드리프트 시 회전력 증가 및 게이지 충전
+                    this.angle += steerInput * 3.6 * dt;
+                    this.nitroGauge += 38 * dt;
+                    if (this.nitroGauge >= 100) {
+                        if (this.boostCount < 2) {
+                            this.boostCount++;
+                            this.nitroGauge = 0;
+                        } else {
+                            this.nitroGauge = 100;
+                        }
+                    }
+
+                    // 타이어 스키드 마크 및 연기
+                    const wheelOffset = 10;
+                    const wx = this.x - Math.cos(this.angle) * 14;
+                    const wy = this.y - Math.sin(this.angle) * 14;
+                    skidMarks.push({
+                        x: wx + Math.cos(this.angle + Math.PI / 2) * wheelOffset,
+                        y: wy + Math.sin(this.angle + Math.PI / 2) * wheelOffset,
+                        life: 1.0
+                    });
+                    skidMarks.push({
+                        x: wx - Math.cos(this.angle + Math.PI / 2) * wheelOffset,
+                        y: wy - Math.sin(this.angle + Math.PI / 2) * wheelOffset,
+                        life: 1.0
+                    });
+                } else {
+                    this.drifting = false;
+                    // 일반 조향
+                    if (Math.abs(this.speed) > 0.2) {
+                        const turnFactor = this.speed >= 0 ? 1 : -1;
+                        this.angle += steerInput * 2.5 * turnFactor * dt;
+                    }
+                }
+
+                // 위치 업데이트 (드리프트 시 약간의 관성 적용)
+                const moveVx = Math.cos(this.angle) * this.speed;
+                const moveVy = Math.sin(this.angle) * this.speed;
+                const grip = this.drifting ? 0.08 : 0.25;
+                this.vx += (moveVx - this.vx) * grip;
+                this.vy += (moveVy - this.vy) * grip;
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // 월드 경계 제한
+                this.x = Math.max(40, Math.min(WORLD_WIDTH - 40, this.x));
+                this.y = Math.max(40, Math.min(WORLD_HEIGHT - 40, this.y));
+
+                // 부스터 패드 체크
+                for (let pad of boostPads) {
+                    const d = Math.hypot(this.x - pad.x, this.y - pad.y);
+                    if (d < 45 && this.boostTimer < 0.8) {
+                        this.boostTimer = 1.0;
+                        if (this.isPlayer) playSound('boost');
+                    }
+                }
+
+                // 웨이포인트 및 랩 체크
+                const wp = trackPoints[this.waypointIndex];
+                const distWp = Math.hypot(this.x - wp.x, this.y - wp.y);
+                if (distWp < 160) {
+                    this.waypointIndex = (this.waypointIndex + 1) % trackPoints.length;
+                    // 결승선 통과 (0 -> 1로 넘어가는 시점 체크)
+                    if (this.waypointIndex === 1) {
+                        this.lap++;
+                        if (this.isPlayer && this.lap <= TOTAL_LAPS) {
+                            playSound('lap');
+                            showTempMessage(`LAP ${this.lap}!`);
+                        }
+                        if (this.lap > TOTAL_LAPS && !this.finished) {
+                            this.finished = true;
+                            this.finishTime = raceTime;
+                            if (this.isPlayer) {
+                                finishRace();
+                            }
+                        }
+                    }
+                }
+
+                // 순위 계산용 진행도 (랩 * 웨이포인트수 + 현재 웨이포인트 - 목표까지 거리)
+                const nextWp = trackPoints[this.waypointIndex];
+                const distToNext = Math.hypot(nextWp.x - this.x, nextWp.y - this.y);
+                const wpScore = this.waypointIndex === 0 ? trackPoints.length : this.waypointIndex;
+                this.progress = (this.lap - 1) * trackPoints.length * 1000 + wpScore * 1000 - distToNext;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.beginPath();
+                ctx.roundRect(-22, -13, 44, 30, 8);
+                ctx.fill();
+
+                // 바퀴 4개
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(-16, -16, 12, 6);
+                ctx.fillRect(-16, 10, 12, 6);
+                ctx.fillRect(6, -15, 11, 5);
+                ctx.fillRect(6, 10, 11, 5);
+
+                // 카트 차체
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.roundRect(-20, -12, 40, 24, 7);
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // 앞쪽 범퍼/포인트
+                ctx.fillStyle = this.accentColor;
+                ctx.beginPath();
+                ctx.roundRect(4, -9, 14, 18, 4);
+                ctx.fill();
+
+                // 운전자 헬멧
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-4, 0, 7.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(-1, 0, 5, -Math.PI / 2.2, Math.PI / 2.2);
+                ctx.fill();
+
+                ctx.restore();
+
+                // 플레이어 표시 화살표
+                if (this.isPlayer) {
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y - 26);
+                    ctx.lineTo(this.x - 6, this.y - 36);
+                    ctx.lineTo(this.x + 6, this.y - 36);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+        }
+
+        // 선분과 점 사이의 최단 거리 계산
+        function distToSegment(px, py, x1, y1, x2, y2) {
+            const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+            if (l2 === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+            t = Math.max(0, Math.min(1, t));
+            return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+        }
+
+        // 트랙 중심선과의 최소 거리
+        function getDistanceToTrack(px, py) {
+            let minDist = Infinity;
+            for (let i = 0; i < trackPoints.length; i++) {
+                const p1 = trackPoints[i];
+                const p2 = trackPoints[(i + 1) % trackPoints.length];
+                const d = distToSegment(px, py, p1.x, p1.y, p2.x, p2.y);
+                if (d < minDist) minDist = d;
+            }
+            return minDist;
+        }
+
+        // 시간 포맷팅 (00:00.00)
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            const ms = Math.floor((sec % 1) * 100);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
+        }
+
+        // 임시 중앙 메시지 (예: LAP 2!)
+        function showTempMessage(text) {
+            centerText.textContent = text;
+            centerMessage.classList.remove('hidden');
+            setTimeout(() => {
+                if (gameState === 'racing') {
+                    centerMessage.classList.add('hidden');
+                }
+            }, 1200);
+        }
+
+        // 게임 초기화
+        function initRace() {
+            raceTime = 0;
+            particles = [];
+            skidMarks = [];
+            karts = [
+                new Kart(0, '나(다오)', '#3b82f6', '#facc15', true, 0),
+                new Kart(1, '배찌', '#ef4444', '#ffffff', false, 1),
+                new Kart(2, '디지니', '#ec4899', '#fbcfe8', false, 2),
+                new Kart(3, '마리드', '#10b981', '#a7f3d0', false, 3)
+            ];
+            camera.x = karts[0].x;
+            camera.y = karts[0].y;
+        }
+
+        // 카운트다운 시작
+        function startCountdown() {
+            initAudio();
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            initRace();
+            gameState = 'countdown';
+
+            let count = 3;
+            centerMessage.classList.remove('hidden');
+            centerText.textContent = count;
+            playSound('count');
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    centerText.textContent = count;
+                    playSound('count');
+                } else if (count === 0) {
+                    centerText.textContent = 'GO!';
+                    playSound('go');
+                    gameState = 'racing';
+                } else {
+                    centerMessage.classList.add('hidden');
+                    clearInterval(timer);
+                }
+            }, 900);
+        }
+
+        // 레이스 종료
+        function finishRace() {
+            gameState = 'finished';
+            const sorted = [...karts].sort((a, b) => b.progress - a.progress);
+            const playerRank = sorted.findIndex(k => k.isPlayer) + 1;
+            resultRank.textContent = `최종 순위: ${playerRank}위`;
+            resultTime.textContent = `기록: ${formatTime(raceTime)}`;
+            resultScreen.classList.remove('hidden');
+            resultScreen.classList.add('flex');
+        }
+
+        // 트랙 그리기
+        function drawTrack() {
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // 1. 트랙 외곽 연석 (빨강/흰색 느낌의 진한 테두리)
+            ctx.beginPath();
+            ctx.moveTo(trackPoints[0].x, trackPoints[0].y);
+            for (let i = 1; i < trackPoints.length; i++) ctx.lineTo(trackPoints[i].x, trackPoints[i].y);
+            ctx.closePath();
+            ctx.lineWidth = TRACK_WIDTH + 28;
+            ctx.strokeStyle = '#ef4444';
+            ctx.stroke();
+
+            ctx.lineWidth = TRACK_WIDTH + 28;
+            ctx.setLineDash([28, 28]);
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 2. 아스팔트 도로
+            ctx.lineWidth = TRACK_WIDTH;
+            ctx.strokeStyle = '#334155';
+            ctx.stroke();
+
+            // 3. 중앙 점선
+            ctx.lineWidth = 4;
+            ctx.setLineDash([25, 25]);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 4. 출발선/결승선 체크무늬
+            ctx.save();
+            ctx.translate(650, 1200);
+            const rows = 2;
+            const cols = 10;
+            const cellW = 14;
+            const cellH = TRACK_WIDTH / cols;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#0f172a';
+                    ctx.fillRect(r * cellW - cellW, -TRACK_WIDTH / 2 + c * cellH, cellW, cellH);
+                }
+            }
+            ctx.restore();
+
+            // 5. 부스터 패드 그리기
+            for (let pad of boostPads) {
+                ctx.save();
+                ctx.translate(pad.x, pad.y);
+                ctx.rotate(pad.angle);
+                ctx.fillStyle = '#06b6d4';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-22, -26, 44, 52, 6);
+                ctx.fill();
+                ctx.stroke();
+
+                // 화살표 표시
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 5;
+                for (let i = -8; i <= 8; i += 16) {
+                    ctx.beginPath();
+                    ctx.moveTo(i - 6, -12);
+                    ctx.lineTo(i + 6, 0);
+                    ctx.lineTo(i - 6, 12);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        // 메인 게임 루프
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            // 로직 업데이트
+            if (gameState === 'racing') {
+                raceTime += dt;
+            }
+            karts.forEach(k => k.update(dt));
+
+            // 스키드마크 및 파티클 업데이트
+            skidMarks = skidMarks.filter(s => (s.life -= dt * 0.4) > 0);
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= dt;
+            });
+            particles = particles.filter(p => p.life > 0);
+
+            // 카메라 부드럽게 플레이어 추적
+            if (karts[0]) {
+                camera.x += (karts[0].x - camera.x) * 0.1;
+                camera.y += (karts[0].y - camera.y) * 0.1;
+            }
+
+            // 화면 렌더링
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 잔디 배경 패턴
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            // 카메라 중앙 정렬
+            ctx.translate(canvas.width / 2 - camera.x, canvas.height / 2 - camera.y);
+
+            // 트랙 그리기
+            drawTrack();
+
+            // 스키드 마크
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+            for (let s of skidMarks) {
+                ctx.globalAlpha = s.life;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // 파티클
+            for (let p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life * 3;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // 카트 그리기
+            karts.forEach(k => k.draw());
+
+            ctx.restore();
+
+            // HUD 업데이트
+            if (karts[0]) {
+                const player = karts[0];
+                const sorted = [...karts].sort((a, b) => b.progress - a.progress);
+                const rank = sorted.findIndex(k => k.isPlayer) + 1;
+                hudRank.textContent = rank;
+                hudLap.textContent = `${Math.min(player.lap, TOTAL_LAPS)} / ${TOTAL_LAPS}`;
+                hudTime.textContent = formatTime(raceTime);
+                hudSpeed.textContent = Math.round(Math.abs(player.speed) * 28);
+                hudGauge.style.width = `${Math.min(100, player.nitroGauge)}%`;
+                hudBoostCount.textContent = `부스터: ${player.boostCount}개`;
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 캔버스 크기 조절
+        function resizeCanvas() {
+            const container = document.getElementById('game-container');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // 키보드 이벤트
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.drift = true;
+            if (e.code === 'Space' || e.code === 'ControlLeft' || e.code === 'ControlRight') keys.boost = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.drift = false;
+            if (e.code === 'Space' || e.code === 'ControlLeft' || e.code === 'ControlRight') keys.boost = false;
+        });
+
+        // 터치 버튼 바인딩 헬퍼
+        function bindTouchBtn(id, keyName) {
+            const btn = document.getElementById(id);
+            const setTrue = (e) => { e.preventDefault(); keys[keyName] = true; btn.classList.add('active'); };
+            const setFalse = (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); };
+            btn.addEventListener('mousedown', setTrue);
+            btn.addEventListener('mouseup', setFalse);
+            btn.addEventListener('mouseleave', setFalse);
+            btn.addEventListener('touchstart', setTrue, { passive: false });
+            btn.addEventListener('touchend', setFalse, { passive: false });
+            btn.addEventListener('touchcancel', setFalse, { passive: false });
+        }
+
+        bindTouchBtn('touch-left', 'left');
+        bindTouchBtn('touch-right', 'right');
+        bindTouchBtn('touch-up', 'up');
+        bindTouchBtn('touch-drift', 'drift');
+        bindTouchBtn('touch-boost', 'boost');
+
+        // 시작 / 재시작 버튼 이벤트
+        document.getElementById('btn-start').addEventListener('click', startCountdown);
+        document.getElementById('btn-restart').addEventListener('click', startCountdown);
+
+        // 윈도우 로드 시 초기화 및 루프 시작
+        window.onload = function () {
+            resizeCanvas();
+            initRace();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
